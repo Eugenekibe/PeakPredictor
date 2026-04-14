@@ -1,0 +1,39 @@
+================================================================================
+ROSSMANN STORE SALES FORECASTING - MODEL EVALUATION REPORT
+================================================================================
+
+MODEL COMPARISON
+----------------------------------------
+  Model        MAE       RMSE         MSE         MAPE     SMAPE       R2       Bias  n_samples
+xgboost 517.001038 779.206116 607162.1875 8.505032e+10 41.245219 0.960501 105.250755     101721
+
+DETAILED ANALYSIS - XGBOOST
+----------------------------------------
+Overall Performance:
+  MAE: 517.0010
+  RMSE: 779.2061
+  MSE: 607162.1875
+  MAPE: 85050323200.0000
+  SMAPE: 41.2452
+  R2: 0.9605
+  Bias: 105.2508
+
+Promotional Period Analysis:
+  No Promotion: MAE=448.9529, Samples=62906
+  Promotion: MAE=627.2842, Samples=38815
+
+Store-Level Performance Summary:
+  Mean MAE: 514.7818
+  Std MAE: 256.1409
+  Best Store: 1065
+  Worst Store: 1114
+
+Temporal Performance:
+  Best Day: Sun (MAE=73.0250)
+  Worst Day: Sat (MAE=663.5122)
+  Best Month: September (MAE=478.6585)
+  Worst Month: December (MAE=665.8525)
+
+================================================================================
+END OF REPORT
+================================================================================

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peak Predictor - Sales Forecasting</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Basic CSS -->
+    <link href="{{ url_for('static', filename='css/style_basic.css') }}" rel="stylesheet">
+    
+    <!-- Custom styles for better progress visibility -->
+    <style>
+        .progress-bar-animated {
+            background: linear-gradient(90deg, #28a745 0%, #20c997 50%, #28a745 100%);
+            background-size: 200% 100%;
+            animation: progress-animation 2s ease-in-out infinite;
+        }
+        
+        @keyframes progress-animation {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .progress-indicator {
+            font-weight: bold;
+            color: #28a745;
+        }
+        
+        .status-indicator {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-dark bg-dark navbar-expand-lg">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-chart-line me-2"></i>
+                Peak Predictor
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text">
+                    <i class="fas fa-circle text-success me-2"></i>
+                    <span id="status">Ready</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3">
+                <!-- Fixed Progress Bar -->
+                <div class="card mb-3 sticky-top" style="top: 10px; z-index: 1000;">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0"><i class="fas fa-spinner me-2"></i>Progress</h6>
+                    </div>
+                    <div class="card-body" id="progressCard" style="display: none;">
+                        <div class="progress mb-2">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated progress-indicator" 
+                                 id="progressBar" role="progressbar" style="width: 0%">0%</div>
+                        </div>
+                        <div class="small status-indicator" id="progressMessage">Initializing...</div>
+                    </div>
+                </div>
+
+                <!-- Scrollable Control Panel -->
+                <div class="card control-panel-scrollable">
+                    <div class="card-header">
+                        <h5><i class="fas fa-cogs me-2"></i>Control Panel</h5>
+                    </div>
+                    <div class="card-body control-panel-body">
+                        <!-- Data Upload Section -->
+                        <div class="mb-4">
+                            <h6><i class="fas fa-database me-2"></i>Data Source</h6>
+                            <p class="text-muted small">Using local dataset from data/ directory</p>
+                            <button class="btn btn-primary w-100" onclick="uploadData()">
+                                <i class="fas fa-database me-2"></i>Load Local Data
+                            </button>
+                            <hr class="my-3">
+                            <p class="text-muted small">Or upload custom files:</p>
+                            <div class="mb-3">
+                                <label for="trainFile" class="form-label">Train CSV</label>
+                                <input class="form-control" type="file" id="trainFile" accept=".csv">
+                            </div>
+                            <div class="mb-3">
+                                <label for="storeFile" class="form-label">Store CSV</label>
+                                <input class="form-control" type="file" id="storeFile" accept=".csv">
+                            </div>
+                        </div>
+
+                        <!-- Model Selection -->
+                        <div class="mb-4">
+                            <h6><i class="fas fa-brain me-2"></i>Model Selection</h6>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="sarima" value="sarima" checked>
+                                <label class="form-check-label" for="sarima">SARIMA</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="xgboost" value="xgboost" checked>
+                                <label class="form-check-label" for="xgboost">XGBoost</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="prophet" value="prophet" checked>
+                                <label class="form-check-label" for="prophet">Prophet</label>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-success" onclick="runPipeline()">
+                                <i class="fas fa-play me-2"></i>Run Full Pipeline
+                            </button>
+                            <button class="btn btn-info" onclick="runEDA()">
+                                <i class="fas fa-chart-bar me-2"></i>Run EDA Only
+                            </button>
+                            <button class="btn btn-warning" onclick="trainModels()">
+                                <i class="fas fa-graduation-cap me-2"></i>Train Models
+                            </button>
+                            <button class="btn btn-secondary" onclick="evaluateModels()">
+                                <i class="fas fa-clipboard-check me-2"></i>Evaluate
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Downloads -->
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h6><i class="fas fa-download me-2"></i>Downloads</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-primary btn-sm" onclick="downloadFile('results')">
+                                <i class="fas fa-file-code me-2"></i>Results JSON
+                            </button>
+                            <button class="btn btn-outline-info btn-sm" onclick="downloadFile('report')">
+                                <i class="fas fa-file-alt me-2"></i>Evaluation Report
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="downloadFile('logs')">
+                                <i class="fas fa-file-lines me-2"></i>Logs
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="col-md-9">
+                <!-- Alerts -->
+                <div id="alerts"></div>
+
+                <!-- Data Info Card -->
+                <div class="card mb-3" id="dataInfoCard" style="display: none;">
+                    <div class="card-header">
+                        <h5><i class="fas fa-database me-2"></i>Dataset Information</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Training Data</h6>
+                                <p><strong>Shape:</strong> <span id="trainShape"></span></p>
+                                <p><strong>Memory Usage:</strong> <span id="memoryUsage"></span> MB</p>
+                                <p><strong>Date Range:</strong> <span id="dateRange"></span></p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Store Information</h6>
+                                <p><strong>Number of Stores:</strong> <span id="numStores"></span></p>
+                                <p><strong>Store Types:</strong> <span id="storeTypes"></span></p>
+                                <p><strong>Average Sales:</strong> <span id="avgSales"></span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EDA Plots -->
+                <div class="card mb-3" id="edaPlotsCard" style="display: none;">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-line me-2"></i>Exploratory Data Analysis</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="nav nav-tabs" id="edaTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="distributions-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#distributions" type="button" role="tab">
+                                    Distributions
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="timeseries-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#timeseries" type="button" role="tab">
+                                    Time Series
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="seasonal-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#seasonal" type="button" role="tab">
+                                    Seasonal
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="promo-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#promo" type="button" role="tab">
+                                    Promotion Impact
+                                </button>
+                            </li>
+                        </ul>
+                        <div class="tab-content mt-3" id="edaTabContent">
+                            <div class="tab-pane fade show active" id="distributions" role="tabpanel">
+                                <h6 class="text-center mb-3">Variable Distributions Analysis</h6>
+                                <img id="distributionsPlot" class="img-fluid" alt="Distributions">
+                            </div>
+                            <div class="tab-pane fade" id="timeseries" role="tabpanel">
+                                <h6 class="text-center mb-3">Time Series Analysis by Store</h6>
+                                <img id="timeseriesPlot" class="img-fluid" alt="Time Series">
+                            </div>
+                            <div class="tab-pane fade" id="seasonal" role="tabpanel">
+                                <h6 class="text-center mb-3">Seasonal Decomposition Analysis</h6>
+                                <img id="seasonalPlot" class="img-fluid" alt="Seasonal Decomposition">
+                            </div>
+                            <div class="tab-pane fade" id="promo" role="tabpanel">
+                                <h6 class="text-center mb-3">Promotional Impact Analysis</h6>
+                                <img id="promoPlot" class="img-fluid" alt="Promotion Impact">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Model Performance -->
+                <div class="card mb-3" id="modelPerformanceCard" style="display: none;">
+                    <div class="card-header">
+                        <h5><i class="fas fa-trophy me-2"></i>Model Performance</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <canvas id="performanceChart"></canvas>
+                            </div>
+                            <div class="col-md-4">
+                                <h6>Model Rankings</h6>
+                                <div id="modelRankings"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Predictions -->
+                <div class="card mb-3" id="predictionsCard" style="display: none;">
+                    <div class="card-header">
+                        <h5><i class="fas fa-crystal-ball me-2"></i>Predictions</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <canvas id="predictionsChart"></canvas>
+                            </div>
+                            <div class="col-md-4">
+                                <h6>Prediction Metrics</h6>
+                                <div id="predictionMetrics"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Evaluation Plots -->
+                <div class="card mb-3" id="evaluationPlotsCard" style="display: none;">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-area me-2"></i>Evaluation Plots</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="nav nav-tabs" id="evalTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="predictionsEval-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#predictionsEval" type="button" role="tab">
+                                    Predictions vs Actual
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="residuals-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#residuals" type="button" role="tab">
+                                    Residuals
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="segmented-tab" data-bs-toggle="tab" 
+                                        data-bs-target="#segmented" type="button" role="tab">
+                                    Segmented Performance
+                                </button>
+                            </li>
+                        </ul>
+                        <div class="tab-content mt-3" id="evalTabContent">
+                            <div class="tab-pane fade show active" id="predictionsEval" role="tabpanel">
+                                <h6 class="text-center mb-3">Predictions vs Actual Sales</h6>
+                                <img id="predictionsEvalPlot" class="img-fluid" alt="Predictions">
+                            </div>
+                            <div class="tab-pane fade" id="residuals" role="tabpanel">
+                                <h6 class="text-center mb-3">Residual Analysis</h6>
+                                <img id="residualsPlot" class="img-fluid" alt="Residuals">
+                            </div>
+                            <div class="tab-pane fade" id="segmented" role="tabpanel">
+                                <h6 class="text-center mb-3">Segmented Performance Analysis</h6>
+                                <img id="segmentedPlot" class="img-fluid" alt="Segmented Performance">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
